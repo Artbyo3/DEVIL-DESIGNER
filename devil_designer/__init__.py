@@ -1,6 +1,6 @@
 bl_info = {
-    "name": "Devil Designer", "author": "Artbyo3", "version": (0, 13, 0),
-    "blender": (5, 2, 0), "location": "View3D > View > Devil Designer; Ctrl+Alt+D",
+    "name": "Devil Designer", "author": "Artbyo3", "version": (0, 15, 0),
+    "blender": (5, 2, 0), "location": "View3D > View > Devil Designer; Ctrl+Alt+D; Devil Designer workspace Ctrl+Alt+Shift+D",
     "description": "Draft, sew, and drape clothing patterns", "category": "3D View",
 }
 

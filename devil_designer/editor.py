@@ -108,6 +108,8 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
         return {'RUNNING_MODAL'}
 
     def reveal_3d(self):
+        if getattr(self, 'native', False):
+            return
         self.full = False
         self.canvas_layout = self.make_layout()
         available = self.canvas_layout.available
@@ -252,6 +254,14 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
         position = tuple(v * scale for v in self.window_rect) if self.window_rect else None
         layout = Layout(region.width, region.height, scale, self.full, max(0, left), max(0, right), top, bottom,
                         position=position)
+        if getattr(self, 'native', False):
+            from .ui_system import MinimalMetrics
+            layout.metrics = MinimalMetrics.resolve()
+            layout.rail = Rect(0, 0, 0, 0)
+            layout.canvas = layout.panel
+            layout.buttons = {}
+            layout.tool_groups = []
+            return layout
         minimal_layout(layout, bool(self.draft), bool(self.confirm_action), garment.drape_playing(bpy.context),
                        kept=self.drape_document is not None or bool(layering.kept_garments(self._scene)),
                        stale=self.drape_document is not None and self.drape_document != self._scene.dd_document)
@@ -711,6 +721,9 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
         try:
             self.reacquire_scene()
             self.canvas_layout = self.make_layout()
+            if getattr(self, 'native', False):
+                from . import native as native_host
+                native_host.publish_status(self)
             if context.screen.is_animation_playing:
                 self.draw_cached_overlay()
             else:
@@ -723,7 +736,7 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
 
     def draw_interface(self):
         self.renderer.draw(self)
-        if self.tool != 'SHAPE':
+        if self.tool != 'SHAPE' and not getattr(self, 'native', False):
             self.fit_overlay.legend(self.renderer)
 
     def draw_cached_overlay(self):
@@ -787,6 +800,7 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
             if scoped is not None:
                 return scoped
             native_host.sync_tool(self, context)
+            native_host.publish_status(self)
         if self._scene.dd_document != self._stored:
             self.session = Session(Document.loads(self._scene.dd_document))
             history.restore(self.session, self._scene.dd_history)
@@ -797,6 +811,8 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
             self.confirm_message = ''
         self.canvas_layout = self.make_layout()
         self.pointer = (event.mouse_x - self._region.x, event.mouse_y - self._region.y)
+        if getattr(self, 'native', False) and native_host.context_click(self, context, event):
+            return {'RUNNING_MODAL'}
         if event.type == 'MOUSEMOVE':
             self.snap_marker = None
         panel = self.canvas_layout.panel.contains(*self.pointer) or any(card[0].contains(*self.pointer) for card in self.visible_cards())
@@ -808,7 +824,7 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
             self.update_flyout(self.pointer)
         if event.value == 'PRESS' or (panel and event.type == 'MOUSEMOVE'):
             self.overlay_cache_time = 0.0
-        window_result = self.window_event(event)
+        window_result = None if getattr(self, 'native', False) else self.window_event(event)
         if window_result is not None:
             return window_result
         field_result = self.avatar_field.event(context, event)

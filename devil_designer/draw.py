@@ -441,8 +441,9 @@ class Renderer:
 
         try:
             self.clip(p)
-            self.round_rect(p, SHELL, radius=metrics.box if metrics else RADIUS_WINDOW)
-            self.round_rect_outline(p, BORDER, radius=metrics.box if metrics else RADIUS_WINDOW, width=1.0)
+            if not getattr(ed, 'native', False):
+                self.round_rect(p, SHELL, radius=metrics.box if metrics else RADIUS_WINDOW)
+                self.round_rect_outline(p, BORDER, radius=metrics.box if metrics else RADIUS_WINDOW, width=1.0)
 
             self.round_rect(c, BG, radius=0 if metrics else 8)
             self.clip(c)
@@ -452,7 +453,7 @@ class Renderer:
                 self.body_reference(ed)
                 self.grid(view, c)
 
-                if not ed.session.document.patterns and not ed.draft and not ed.card_kind:
+                if not getattr(ed, 'native', False) and not ed.session.document.patterns and not ed.draft and not ed.card_kind:
                     self.text(c.x + c.w / 2, c.y + c.h / 2 + 12 * s, 'Drag to draw your first panel', 17, TEXT, True, max_width=c.w - 32 * s)
                     self.text(c.x + c.w / 2, c.y + c.h / 2 - 14 * s, 'Then pick Sew, pair the edges, and Simulate.', 11, TEXT_SUB, True, max_width=c.w - 32 * s)
 
@@ -871,7 +872,31 @@ class Renderer:
                 if twin:ed.twin_label_ids.append(identity)
                 break
 
+    def draw_seam_badges(self, ed):
+        scale = self.s
+        metrics = getattr(ed.canvas_layout, 'metrics', None) or MinimalMetrics.resolve()
+        seam_order = {sm.id: idx for idx, sm in enumerate(ed.session.document.seams)}
+        for rect, identity, label in ed.seam_badges():
+            s_idx = seam_order.get(identity, 0)
+            tone = SEAM_PAIR_TONES[s_idx % len(SEAM_PAIR_TONES)]
+            level = self.seam_levels.get(identity, SEAM_QUIET)
+            active_badge = level == SEAM_ACTIVE
+            if level == SEAM_QUIET and not self.seam_mismatch(ed, ed.session.document.seams[s_idx]):
+                bg_col = (*BG_ELEVATED[:3], 0.50)
+                border_col = (*BORDER_SUBTLE[:3], 0.70)
+                text_col = TEXT_MUTED
+            else:
+                bg_col = (*tone, 0.42) if active_badge else (*tone, 0.18)
+                border_col = (*tone, 0.92) if active_badge else (*tone, 0.48)
+                text_col = TEXT
+            self.round_rect(rect, bg_col, radius=metrics.box)
+            self.round_rect_outline(rect, border_col, radius=metrics.box)
+            self.text(rect.x + rect.w / 2, rect.y + 5 * scale, label, 10, text_col, True)
+
     def minimal_workspace(self, ed):
+        if getattr(ed, 'native', False):
+            self.draw_seam_badges(ed)
+            return
         layout = ed.canvas_layout
         scale = self.s
         metrics = getattr(layout, 'metrics', None) or MinimalMetrics.resolve()
@@ -987,23 +1012,7 @@ class Renderer:
             right, bottom = corner.x + corner.w - size, corner.y + size
             for step in range(size):
                 self.rect(Rect(right - size + step, bottom + step, size - step, 1), toolbar['icon'])
-        seam_order = {sm.id: idx for idx, sm in enumerate(ed.session.document.seams)}
-        for rect, identity, label in ed.seam_badges():
-            s_idx = seam_order.get(identity, 0)
-            tone = SEAM_PAIR_TONES[s_idx % len(SEAM_PAIR_TONES)]
-            level = self.seam_levels.get(identity, SEAM_QUIET)
-            active_badge = level == SEAM_ACTIVE
-            if level == SEAM_QUIET and not self.seam_mismatch(ed, ed.session.document.seams[s_idx]):
-                bg_col = (*BG_ELEVATED[:3], 0.50)
-                border_col = (*BORDER_SUBTLE[:3], 0.70)
-                text_col = TEXT_MUTED
-            else:
-                bg_col = (*tone, 0.42) if active_badge else (*tone, 0.18)
-                border_col = (*tone, 0.92) if active_badge else (*tone, 0.48)
-                text_col = TEXT
-            self.round_rect(rect, bg_col, radius=metrics.box)
-            self.round_rect_outline(rect, border_col, radius=metrics.box)
-            self.text(rect.x + rect.w / 2, rect.y + 5 * scale, label, 10, text_col, True)
+        self.draw_seam_badges(ed)
         cards = ed.visible_cards()
         card_tooltip = None
         for card_index, card in enumerate(cards):
