@@ -10,6 +10,11 @@
 
 A movable 2D clothing-pattern editor and cloth authoring tool for Blender.
 
+The classic overlay editor opens from View > Devil Designer or Ctrl+Alt+D. The
+Devil Designer workspace opens from View > Devil Designer Workspace or
+Ctrl+Alt+Shift+D: the pattern canvas sits on the left with a native header,
+toolbar, and N-panel, and the drape 3D view sits on the right.
+
 ## Documentation
 
 [User guides and reference](https://artbyo3.github.io/DEVIL-DESIGNER/)

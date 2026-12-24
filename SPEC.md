@@ -7,8 +7,28 @@ all features below are complete or production-ready. Author identity: Artbyo3.
 
 Create clothing for VRChat and other game characters through a dedicated flat
 pattern editor, avatar placement, sewing, live XPBD simulation, and editable mesh
-output. Every garment control belongs in the custom UI. Keep the floating editor
-movable/resizable, retain its body silhouette reference, and do not add an N-panel.
+output. The 2D pattern canvas should feel native to Blender: open a dedicated
+Devil Designer workspace that holds only Devil Designer settings and tools.
+The pattern canvas sits on the left, the drape 3D view sits on the right, and
+the pattern area uses a native header, N-panel, WorkSpaceTools, operators, and
+menus. Keep the body silhouette reference on the pattern canvas. The previous
+full-screen overlay editor remains available from View > Devil Designer or
+Ctrl+Alt+D so existing work is not blocked while the native host is proven.
+
+Blender 5.2 does not let add-ons register a custom editor Space. Until that API
+ships, the native host tags a 3D Viewport area inside the Devil Designer
+workspace as the pattern canvas. The add-on duplicates the current workspace,
+keeps the original workspace name, and switches to the copy named Devil Designer.
+Blender applies that workspace switch on the next event, so the host waits for
+the Devil Designer screen before it splits the pattern area on the left and the
+drape view on the right. Devil Designer header items, N-panel tabs, and tools
+appear only in that tagged area. Normal Blender workspaces stay free of Devil
+Designer panels, header buttons, and extra toolbars. There is no public API to
+remove Blender's built-in Object Mode tools from a workspace, so the pattern
+toolbar filters that list while the host is open and restores it on close.
+`Scene.dd_document` stays the source of truth. Only the 2D pattern drawing
+itself stays custom GPU drawing; the dock, cards, floating buttons, and status
+pill are replaced by native Blender UI in the workspace.
 
 The editable 2D design is the source of truth. Generated simulation meshes and
 finished mesh copies are downstream products. Changing density or rebuilding must

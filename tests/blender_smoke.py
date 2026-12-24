@@ -106,8 +106,11 @@ finally:
 
 devil_designer.register()
 check(bpy.ops.devil_designer.pattern_editor.get_rna_type().identifier == 'DEVIL_DESIGNER_OT_pattern_editor','operator registration')
+check(bpy.ops.devil_designer.native_canvas.get_rna_type().identifier == 'DEVIL_DESIGNER_OT_native_canvas','native canvas operator registration')
 check(hasattr(bpy.types.Scene,'dd_document'),'scene storage registration')
-check(not hasattr(bpy.types,'DD_PT_patterns'),'no N-panel registered')
+check(not hasattr(bpy.types,'DD_PT_patterns'),'no classic N-panel registered')
+check(hasattr(bpy.types,'DD_PT_native_garment'),'native N-panel registered')
+check(hasattr(bpy.types.WindowManager,'dd_native_canvas'),'native canvas window tagging registered')
 scene = bpy.context.scene
 original_objects = set(scene.objects.keys())
 s = Session()

@@ -12,6 +12,10 @@ class Rect:
         return self.x <= x <= self.x + self.w and self.y <= y <= self.y + self.h
 
 
+def pointer_in_region(x, y, left, bottom, width, height):
+    return left <= x < left + width and bottom <= y < bottom + height
+
+
 def clamp_window(bounds, available, scale):
     x, y, w, h = bounds
     minimum_w = min(420 * scale, available.w)
