@@ -33,6 +33,7 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
     bl_idname = "devil_designer.pattern_editor"
     bl_label = "Devil Designer"
     bl_description = "Open a dedicated 2D pattern canvas beside the 3D scene"
+    native: bpy.props.BoolProperty(default=False, options={'HIDDEN'})
     _closed = True
     _handle = None
     _timer = None
@@ -70,6 +71,9 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
         self.message = 'Drag to draw a panel. Sew its edges, then Simulate.'
         self.error_message = None
         self._closed = False
+        if self.native:
+            from . import native as native_host
+            native_host.prepare_editor(self, context)
         self.snap_marker = None
         self.snap_cache = None
         self.shaping = None
@@ -777,6 +781,12 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
                 or self._window.scene != self._scene):
             self.cleanup()
             return {'FINISHED'}
+        if getattr(self, 'native', False):
+            from . import native as native_host
+            scoped = native_host.scope_event(self, event)
+            if scoped is not None:
+                return scoped
+            native_host.sync_tool(self, context)
         if self._scene.dd_document != self._stored:
             self.session = Session(Document.loads(self._scene.dd_document))
             history.restore(self.session, self._scene.dd_history)
@@ -2084,6 +2094,9 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
             pass
         if _active is self:
             _active = None
+        if getattr(self, 'native', False):
+            from . import native as native_host
+            native_host.on_editor_closed(self)
 
     def release_timeline(self):
         from . import garment

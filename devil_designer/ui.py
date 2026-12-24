@@ -81,6 +81,8 @@ def register():
     Scene.dd_keep_quads = bpy.props.BoolProperty(name='Keep as quads',default=False)
     for cls in classes:
         bpy.utils.register_class(cls)
+    from . import native
+    native.register()
     live_panels.register()
     arrangement_controls.register()
     bpy.app.handlers.load_pre.append(on_load)
@@ -97,6 +99,8 @@ def unregister():
     arrangement_controls.unregister()
     live_panels.unregister()
     close_active()
+    from . import native
+    native.unregister()
     from . import tracing
     tracing.unregister()
     if on_load in bpy.app.handlers.load_pre:

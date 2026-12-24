@@ -7,8 +7,18 @@ all features below are complete or production-ready. Author identity: Artbyo3.
 
 Create clothing for VRChat and other game characters through a dedicated flat
 pattern editor, avatar placement, sewing, live XPBD simulation, and editable mesh
-output. Every garment control belongs in the custom UI. Keep the floating editor
-movable/resizable, retain its body silhouette reference, and do not add an N-panel.
+output. The 2D pattern canvas should feel native to Blender: host it in its own
+editor area beside the normal 3D view, with a native header and an N-panel tab
+for garment, body, fabric, library, and simulation settings. Keep the body
+silhouette reference on the pattern canvas. The previous full-screen overlay
+editor remains available so existing work is not blocked while the native host
+is proven.
+
+Blender 5.2 does not let add-ons register a custom editor Space. Until that API
+ships, the native host uses a dedicated 3D Viewport area tagged as the pattern
+canvas, a WorkSpaceTool set, and an area-scoped keymap. `Scene.dd_document`
+stays the source of truth, and the existing drawing, snapping, and editing code
+stay in use.
 
 The editable 2D design is the source of truth. Generated simulation meshes and
 finished mesh copies are downstream products. Changing density or rebuilding must
