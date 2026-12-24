@@ -18,6 +18,25 @@ def on_load(_):
     close_active()
 
 
+@persistent
+def on_load_post(_):
+    from . import timeline
+    timeline.restore_locked_timelines(bpy.data.scenes)
+
+
+@persistent
+def on_save_pre(_):
+    from . import timeline
+    timeline.prepare_timelines_for_save(bpy.data.scenes)
+
+
+@persistent
+def on_save_post(_):
+    from . import timeline
+    from .xpbd import SIM_FPS
+    timeline.relock_timelines_after_save(SIM_FPS)
+
+
 classes = (DD_OT_pattern_editor,DD_OT_viewport_seam_action)+CLASSES
 PROPERTIES = ('dd_document','dd_history','dd_collection','dd_avatar','dd_spacing','dd_clearance',
               'dd_quality','dd_self_collision','dd_pin_top','dd_weld_distance','dd_thickness','dd_skin_offset','dd_friction','dd_keep_quads',
@@ -84,6 +103,11 @@ def register():
     live_panels.register()
     arrangement_controls.register()
     bpy.app.handlers.load_pre.append(on_load)
+    bpy.app.handlers.load_post.append(on_load_post)
+    bpy.app.handlers.save_pre.append(on_save_pre)
+    bpy.app.handlers.save_post.append(on_save_post)
+    if hasattr(bpy.app.handlers,'save_post_fail'):
+        bpy.app.handlers.save_post_fail.append(on_save_post)
     bpy.types.VIEW3D_MT_view.append(launch_menu)
     config=bpy.context.window_manager.keyconfigs.addon
     if config:
@@ -101,6 +125,14 @@ def unregister():
     tracing.unregister()
     if on_load in bpy.app.handlers.load_pre:
         bpy.app.handlers.load_pre.remove(on_load)
+    if on_load_post in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(on_load_post)
+    if on_save_pre in bpy.app.handlers.save_pre:
+        bpy.app.handlers.save_pre.remove(on_save_pre)
+    if on_save_post in bpy.app.handlers.save_post:
+        bpy.app.handlers.save_post.remove(on_save_post)
+    if hasattr(bpy.app.handlers,'save_post_fail') and on_save_post in bpy.app.handlers.save_post_fail:
+        bpy.app.handlers.save_post_fail.remove(on_save_post)
     bpy.types.VIEW3D_MT_view.remove(launch_menu)
     for keymap,item in KEYMAPS:
         keymap.keymap_items.remove(item)

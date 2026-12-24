@@ -13,32 +13,18 @@ from .panel_features import decorate_mesh,add_anchors
 from .live_panels import build_guard
 from . import body_guard, layering, xpbd
 from .sewing_preview import resolve_sewing
+from .timeline import lock_timeline as lock_scene_timeline, restore_timeline
 
 QUAD_FACE_ANGLE = math.radians(40)
 QUAD_SHAPE_ANGLE = math.radians(40)
 
 OWNER = "Artbyo3/DEVIL-DESIGNER"
-LIVE_FRAMES = 1000000
 NO_TORSO_AT_SIMULATE = ('This avatar has no torso surface for the cloth to rest on, so it would fall through. '
                         'Choose a full body, or add a Collision modifier to its outfit, then Simulate again.')
 
 
 def lock_timeline(scene):
-    if 'dd_timeline' not in scene:
-        scene['dd_timeline'] = [scene.frame_end,scene.render.fps,scene.render.fps_base]
-        scene['dd_timeline_sync'] = scene.sync_mode
-    settings = ((scene,'frame_end',max(scene.frame_end,scene.frame_start+LIVE_FRAMES)),(scene.render,'fps',xpbd.SIM_FPS),
-                (scene.render,'fps_base',1),(scene,'sync_mode','NONE'))
-    for owner,name,value in settings:
-        if getattr(owner,name) != value:
-            setattr(owner,name,value)
-
-
-def restore_timeline(scene):
-    if 'dd_timeline' in scene:
-        end,fps,base = scene.pop('dd_timeline')
-        scene.frame_end,scene.render.fps,scene.render.fps_base = int(end),int(fps),base
-        scene.sync_mode = scene.pop('dd_timeline_sync',scene.sync_mode)
+    lock_scene_timeline(scene, xpbd.SIM_FPS)
 
 
 def start_playback(context):

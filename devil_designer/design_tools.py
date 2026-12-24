@@ -25,6 +25,14 @@ class DesignTools:
         self.error_rect=None
         self.message_rect=None
         self.pen_points=[]
+        self._edge_hit_cache=None
+        self._document_revision=0
+
+    def document_revision(self):
+        return getattr(self,'_document_revision',0)
+
+    def bump_document_revision(self):
+        self._document_revision=self.document_revision()+1
 
     def design_hit(self):
         self.hit_path='OUTER';self.hit_segment=None;self.hit_handle=None
@@ -72,13 +80,20 @@ class DesignTools:
         return None,None
 
     def design_hit_edge(self):
-        point=self.view.world(self.pointer,self.canvas_layout.canvas)
+        canvas=self.canvas_layout.canvas
+        key=(self.pointer,self.view.cx,self.view.cy,self.view.zoom,canvas.x,canvas.y,canvas.w,canvas.h,
+             self.canvas_layout.scale,id(self.session.document),getattr(self,'_stored',None),self.document_revision())
+        cached=getattr(self,'_edge_hit_cache',None)
+        if cached is not None and cached[0]==key:
+            return cached[1]
+        point=self.view.world(self.pointer,canvas)
         best=None;distance=11*self.canvas_layout.scale/self.view.zoom
         for p in reversed(self.session.document.patterns):
             for path,_,_,_ in p.loops():
                 for edge in self.session.document.edges(p.id,path):
                     t,d=curves.closest_fraction(self.session.document.edge_curve(edge),point)
                     if d<distance:best,distance=edge,d
+        self._edge_hit_cache=(key,best)
         return best
 
     def sync_selection(self):
@@ -763,7 +778,7 @@ class DesignTools:
         if cand is None or pre['status']=='BLOCK':raise ValueError(pre.get('reason','This transform is blocked.'))
         if pre['status']=='WARN':
             self.pending_transform=dict(candidate=cand,report=pre,op=kind,param=param,pivot=pivot,
-                                        source=self.session.document.dumps(),selection=self.session.get_selection_state())
+                                        source=self.document_revision(),selection=self.session.get_selection_state())
             self.card_kind='SEAM_WARNING'
             self.message=self.transform_warning_message(pre)
             return True
@@ -780,7 +795,7 @@ class DesignTools:
         pending=getattr(self,'pending_transform',None)
         exact=pending['report'].get('exact_candidate') if pending else None
         if exact is None:raise ValueError('There are no AUTO points to convert.')
-        if pending['source']!=self.session.document.dumps() or pending['selection']!=self.session.get_selection_state():
+        if pending['source']!=self.document_revision() or pending['selection']!=self.session.get_selection_state():
             self.cancel_transform()
             raise ValueError('Transform cancelled because its source selection changed.')
         nodes,whole=self.session.resolve_selection(exact)
@@ -809,7 +824,7 @@ class DesignTools:
     def commit_preflighted_transform(self):
         pre=getattr(self,'pending_transform',None)
         if pre and pre.get('candidate'):
-            if pre['source']!=self.session.document.dumps() or pre['selection']!=self.session.get_selection_state():
+            if pre['source']!=self.document_revision() or pre['selection']!=self.session.get_selection_state():
                 self.cancel_transform()
                 self.message='Transform cancelled because its source selection changed.'
                 return

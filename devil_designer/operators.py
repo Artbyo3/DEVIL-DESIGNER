@@ -3,6 +3,8 @@ import bpy
 from . import garment
 from .core import Session
 
+UNEXPECTED_ERROR = 'Something went wrong. Check the Blender console for details, then try again.'
+
 
 def run(operator, action):
     try:
@@ -14,11 +16,9 @@ def run(operator, action):
         except Exception:
             pass
         return {'CANCELLED'}
-    except Exception as exc:
+    except Exception:
         traceback.print_exc()
-        message = str(exc).strip()
-        label = f'{type(exc).__name__}: {message}' if message else type(exc).__name__
-        err = f'Unexpected error: {label}'
+        err = UNEXPECTED_ERROR
         operator.report({'ERROR'},err)
         try:
             bpy.context.scene['dd_last_error'] = err
@@ -116,11 +116,9 @@ class DD_OT_keep_drape(bpy.types.Operator):
                     self.report({'INFO'},'Kept draped mesh with pattern UVs. Ready for mesh cleanup and rigging.')
                 return {'FINISHED'}
             return run(self,action)
-        except Exception as exc:
+        except Exception:
             traceback.print_exc()
-            message = str(exc).strip()
-            label = f'{type(exc).__name__}: {message}' if message else type(exc).__name__
-            err = f'Unexpected error: {label}'
+            err = UNEXPECTED_ERROR
             self.report({'ERROR'},err)
             try:
                 context.scene['dd_last_error'] = err

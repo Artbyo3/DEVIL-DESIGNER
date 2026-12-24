@@ -570,5 +570,51 @@ class DummyEditor(DesignTools):
     def sync_selection(self):
         pass
 
+
+class HitHost(DesignTools):
+    def __init__(self, session):
+        self.session = session
+        self.initialize_design()
+        from devil_designer.canvas import Rect, View
+        self.view = View()
+        self.pointer = (0, 0)
+        self.canvas_layout = SimpleNamespace(canvas=Rect(0, 0, 800, 600), scale=1)
+        self._stored = 'doc'
+
+
+class EdgeHitCacheTests(unittest.TestCase):
+    def setUp(self):
+        session = Session()
+        session.add([(0, 0), (.3, 0), (.3, .4), (0, .4)])
+        self.host = HitHost(session)
+        pattern = session.document.patterns[0]
+        midpoint = ((pattern.vertices[0].x + pattern.vertices[1].x) / 2,
+                    (pattern.vertices[0].y + pattern.vertices[1].y) / 2)
+        self.host.pointer = self.host.view.screen(midpoint, self.host.canvas_layout.canvas)
+
+    def test_repeated_lookup_reuses_the_cached_edge(self):
+        first = self.host.design_hit_edge()
+        self.assertIsNotNone(first)
+        with patch.object(self.host.session.document, 'edges', wraps=self.host.session.document.edges) as edges:
+            second = self.host.design_hit_edge()
+            third = self.host.design_hit_edge()
+        self.assertIs(second, first)
+        self.assertIs(third, first)
+        edges.assert_not_called()
+
+    def test_pointer_move_invalidates_the_cached_edge(self):
+        first = self.host.design_hit_edge()
+        self.host.pointer = (self.host.pointer[0] + 40, self.host.pointer[1] + 40)
+        with patch.object(self.host.session.document, 'edges', wraps=self.host.session.document.edges) as edges:
+            self.host.design_hit_edge()
+        self.assertTrue(edges.called)
+        self.assertIsNotNone(first)
+
+    def test_document_revision_bumps_and_invalidates_pending_tokens(self):
+        host = HitHost(Session())
+        self.assertEqual(host.document_revision(), 0)
+        host.bump_document_revision()
+        self.assertEqual(host.document_revision(), 1)
+
 if __name__=='__main__':
     unittest.main()

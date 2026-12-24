@@ -56,6 +56,7 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
             return {'CANCELLED'}\
 
         self._stored = self._scene.dd_document
+        self._document_revision = 0
         history.restore(self.session, self._scene.dd_history)
         self.initialize_controls()
         self.initialize_minimal()
@@ -356,6 +357,7 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
 
     def persist(self):
         from . import live_panels, piece_states
+        previous = self._stored
         value = self.session.document.dumps()
         self._scene.dd_document = value
         self._scene.dd_history = history.store(self.session)
@@ -366,6 +368,8 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
             self.session.document.uv_layout=Document.loads(self._scene.dd_document).uv_layout
             self._stored=self._scene.dd_document
             self._scene.dd_history=history.store(self.session)
+        if self._stored != previous:
+            self.bump_document_revision()
 
     def reconcile_generated_document(self):
         if self._scene.dd_document != self._stored:
@@ -676,11 +680,10 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
         except (RuntimeError, ValueError) as exc:
             err = self._scene.pop('dd_last_error', None)
             self.message = self.error_message = err or str(exc).replace('Error: ', '').strip() or 'Action could not finish.'
-        except Exception as exc:
+        except Exception:
             traceback.print_exc()
-            clean = str(exc).replace('Error: ', '').strip()
-            label = f'{type(exc).__name__}: {clean}' if clean else type(exc).__name__
-            self.message = self.error_message = f'Unexpected error: {label}'
+            from .operators import UNEXPECTED_ERROR
+            self.message = self.error_message = UNEXPECTED_ERROR
         return False
 
     def finish_polygon(self, closed=True):
@@ -714,7 +717,7 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
             self.renderer.draw_cloth_pins(self)
             self.renderer.draw_grab_ring(self)
         except Exception as exc:
-            self.error_message = f"Render error: {exc}"
+            self.error_message = 'The editor could not draw. Close and reopen Devil Designer, then try again.'
             print("Devil Designer drawing error:", exc)
 
     def draw_interface(self):
@@ -751,9 +754,9 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
             self.cleanup()
             self.report({'WARNING'}, 'Devil Designer closed because the view or scene it was using is gone. Your design is saved in the scene. Reopen it from View > Devil Designer.')
             return {'CANCELLED'}
-        except Exception as exc:
+        except Exception:
             traceback.print_exc()
-            self.error_message = f"Editor error: {exc}"
+            self.error_message = 'The editor hit a problem. Your design is saved in the scene. Try the last action again.'
             self.message = self.error_message
             return {'RUNNING_MODAL'}
 
@@ -781,6 +784,7 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
             self.session = Session(Document.loads(self._scene.dd_document))
             history.restore(self.session, self._scene.dd_history)
             self._stored = self._scene.dd_document
+            self.bump_document_revision()
             self.clear_interaction_references()
             self.card_kind = None
             self.confirm_action = None
@@ -809,14 +813,14 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
         burst = getattr(self, '_nudge_burst', None)
         if burst and (event.type == 'WINDOW_DEACTIVATE' or not canvas or self.numeric or self.library_edit
                       or self.gesture or self.card_kind or burst['session'] is not self.session
-                      or burst['document'] != self.session.document.dumps()
+                      or burst['document'] != self.document_revision()
                       or burst['selection'] != self.session.get_selection_state()
                       or (event.value == 'PRESS' and
                           (event.type, event.alt, event.shift, event.ctrl) != burst['key'])
                       or (event.value == 'RELEASE' and event.type == burst['key'][0])):
             self._nudge_burst = None
         pending = getattr(self, 'pending_transform', None)
-        if pending and (pending['source'] != self.session.document.dumps()
+        if pending and (pending['source'] != self.document_revision()
                         or pending['selection'] != self.session.get_selection_state()
                         or self.card_kind != 'SEAM_WARNING'):
             self.cancel_transform()
@@ -974,7 +978,7 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
                     if pre and pre.get('status') == 'WARN':
                         self.pending_transform = dict(candidate=cand, report=pre, op=self.gesture.get('kind', 'MOVE'),
                                                       param=self.gesture.get('param'), pivot=self.session.get_pivot(),
-                                                      source=self.session.document.dumps(),
+                                                      source=self.document_revision(),
                                                       selection=self.session.get_selection_state())
                         self.card_kind = 'SEAM_WARNING'
                         self.gesture = None
@@ -1014,7 +1018,7 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
                         if pre and pre.get('status') == 'WARN':
                             self.pending_transform = dict(candidate=cand, report=pre, op=self.gesture.get('kind', 'MOVE'),
                                                           param=self.gesture.get('param'), pivot=self.session.get_pivot(),
-                                                          source=self.session.document.dumps(),
+                                                          source=self.document_revision(),
                                                           selection=self.session.get_selection_state())
                             self.card_kind = 'SEAM_WARNING'
                             self.gesture = None
@@ -1228,7 +1232,7 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
                             elif pre and pre.get('status') == 'WARN':
                                 self.pending_transform = dict(candidate=cand_doc, report=pre, op='MOVE',
                                                               param=(dx, dy), pivot=self.session.get_pivot(),
-                                                              source=self.session.document.dumps(),
+                                                              source=self.document_revision(),
                                                               selection=self.session.get_selection_state())
                                 self.card_kind = 'SEAM_WARNING'
                                 self.gesture, self.preview, self.handle_preview = None, None, None
@@ -1362,7 +1366,7 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
                 self._nudge_burst = None
                 self.pending_transform = dict(candidate=cand_doc, report=pre, op='MOVE',
                                               param=(dx, dy), pivot=self.session.get_pivot(),
-                                              source=self.session.document.dumps(),
+                                              source=self.document_revision(),
                                               selection=self.session.get_selection_state())
                 self.card_kind = 'SEAM_WARNING'
                 self.message = self.transform_warning_message(pre) + ' Burst paused.'
@@ -1373,7 +1377,7 @@ class DD_OT_pattern_editor(MinimalCards, DesignTools, OverlayControls, bpy.types
                 self.persist()
                 self.sync_selection()
                 self._nudge_burst = dict(key=(event.type, event.alt, event.shift, event.ctrl),
-                                         session=self.session, document=self.session.document.dumps(),
+                                         session=self.session, document=self.document_revision(),
                                          selection=self.session.get_selection_state())
                 self.message = f"Nudge ({dx*100:.1f}, {dy*100:.1f}) cm."
             else:

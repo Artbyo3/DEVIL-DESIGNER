@@ -172,8 +172,8 @@ def run():
                 garment.keep_drape = faulty_keep
                 action_result = workspace.workflow_action('KEEP')
                 check(action_result is False, 'workflow_action returns False when Keep raises unexpected exception')
-                check('Unexpected error' in workspace.message and 'TypeError' in workspace.message,
-                      'unexpected exception reported in workspace.message with error type')
+                check(workspace.message == 'Something went wrong. Check the Blender console for details, then try again.',
+                      'unexpected exception reported in workspace.message without raw exception text')
                 check(not workspace._closed and editor._active is workspace,
                       'editor session survives unexpected exception in Keep')
                 workspace.choose_tool('SELECT')
@@ -188,7 +188,7 @@ def run():
                 except RuntimeError as op_err:
                     direct_res = {'CANCELLED'}
                     direct_msg = str(op_err)
-                check(direct_res == {'CANCELLED'} and 'Unexpected error' in direct_msg and 'TypeError' in direct_msg,
+                check(direct_res == {'CANCELLED'} and direct_msg == 'Something went wrong. Check the Blender console for details, then try again.',
                       'direct Keep operator call intercepts unexpected exception without crashing Blender')
             finally:
                 garment.keep_drape = original_keep
