@@ -63,8 +63,20 @@ class Renderer:
         self.offset = (0, 0)
         self.triangle_cache = {}
         self.icon_batches = {}
+        self.gpu_batches = {}
         self.reference_batch = None
         self.reference_revision = -1
+
+    def cached_batch(self, shader, mode, points, indices=None):
+        key = (mode, tuple((float(point[0]), float(point[1])) for point in points),
+               None if indices is None else tuple(tuple(index) for index in indices))
+        batch = self.gpu_batches.get(key)
+        if batch is None:
+            if len(self.gpu_batches) > 4096:
+                self.gpu_batches.clear()
+            batch = batch_for_shader(shader, mode, {"pos": points}, indices=indices)
+            self.gpu_batches[key] = batch
+        return batch
 
     def triangles(self, points, color, indices=None):
         if not points:
@@ -72,7 +84,7 @@ class Renderer:
         if self.shader is None:
             self.shader = gpu.shader.from_builtin('UNIFORM_COLOR')
         gpu.state.blend_set('ALPHA')
-        batch = batch_for_shader(self.shader, 'TRIS', {"pos": points}, indices=indices)
+        batch = self.cached_batch(self.shader, 'TRIS', points, indices)
         self.shader.bind()
         self.shader.uniform_float("color", color)
         batch.draw(self.shader)
@@ -170,7 +182,7 @@ class Renderer:
             elif abs(p0[0] - p1[0]) < 1e-4:
                 x = math.floor(p0[0]) + 0.5
                 points = [(x, round(p0[1])), (x, round(p1[1]))]
-        batch = batch_for_shader(sh, 'LINE_STRIP' if strip else 'LINES', {"pos": points})
+        batch = self.cached_batch(sh, 'LINE_STRIP' if strip else 'LINES', points)
         sh.bind()
         sh.uniform_float("viewportSize", gpu.state.viewport_get()[2:])
         sh.uniform_float("lineWidth", width * self.s)
@@ -829,7 +841,7 @@ class Renderer:
                     self.text(pts[2][0] + 10 * s, pts[2][1] + 10 * s,
                               f"{abs(b[0] - a[0]) * 100:.1f} x {abs(b[1] - a[1]) * 100:.1f} cm", 11, ACCENT)
             except Exception as exc:
-                ed.error_message = f"Render error: {exc}"
+                ed.error_message = 'The editor could not draw. Close and reopen Devil Designer, then try again.'
 
             self.minimal_workspace(ed)
         finally:

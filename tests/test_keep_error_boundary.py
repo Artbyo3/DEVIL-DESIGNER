@@ -4,7 +4,9 @@ try:
 except ModuleNotFoundError:
     bpy = None
 
-if bpy is not None:
+REAL_BLENDER = bpy is not None and hasattr(bpy, 'app') and hasattr(bpy.app, 'handlers')
+
+if REAL_BLENDER:
     from devil_designer.operators import run
 
 
@@ -17,7 +19,7 @@ class FakeOperator:
         self.reports.append((level, message))
 
 
-@unittest.skipUnless(bpy is not None, 'Requires Blender')
+@unittest.skipUnless(REAL_BLENDER, 'Requires Blender')
 class KeepErrorBoundaryTests(unittest.TestCase):
     def test_run_catches_expected_value_error(self):
         op = FakeOperator()
@@ -36,7 +38,8 @@ class KeepErrorBoundaryTests(unittest.TestCase):
         self.assertEqual(len(op.reports), 1)
         level, msg = op.reports[0]
         self.assertEqual(level, {'ERROR'})
-        self.assertTrue(msg.startswith('Unexpected error: TypeError:'))
+        self.assertEqual(msg, 'Something went wrong. Check the Blender console for details, then try again.')
+        self.assertNotIn('TypeError', msg)
 
     def test_run_catches_unexpected_key_error(self):
         op = FakeOperator()
@@ -47,7 +50,8 @@ class KeepErrorBoundaryTests(unittest.TestCase):
         self.assertEqual(len(op.reports), 1)
         level, msg = op.reports[0]
         self.assertEqual(level, {'ERROR'})
-        self.assertTrue(msg.startswith('Unexpected error: KeyError:'))
+        self.assertEqual(msg, 'Something went wrong. Check the Blender console for details, then try again.')
+        self.assertNotIn('KeyError', msg)
 
     def test_run_catches_unexpected_attribute_error(self):
         op = FakeOperator()
@@ -58,7 +62,8 @@ class KeepErrorBoundaryTests(unittest.TestCase):
         self.assertEqual(len(op.reports), 1)
         level, msg = op.reports[0]
         self.assertEqual(level, {'ERROR'})
-        self.assertTrue(msg.startswith('Unexpected error: AttributeError:'))
+        self.assertEqual(msg, 'Something went wrong. Check the Blender console for details, then try again.')
+        self.assertNotIn('AttributeError', msg)
 
     def test_run_succeeds_on_normal_action(self):
         op = FakeOperator()
